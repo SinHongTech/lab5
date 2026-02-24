@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Cambodia Location Selector</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@4.7.2/dist/full.min.css" rel="stylesheet" type="text/css" />
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-base-200 min-h-screen flex items-center justify-center p-4">
+
+  <div class="card w-full max-w-lg bg-base-100 shadow-xl">
+    <div class="card-body">
+        <h2 class="card-title text-blue-500 mb-4">Location Selector</h2>
+        <form action="https://jsonplaceholder.typicode.com/posts" method="post">
+          <div class="space-y-4">
+              <div class="form-control">
+                  <label class="label"><span class="label-text font-bold text-blue-500">Province</span></label>
+                  <select id="province" name="province" class="select select-bordered w-full">
+                      <option value="" disabled selected >Select Province</option>
+                  </select>
+              </div>
+
+              <div class="form-control">
+                  <label class="label"><span class="label-text font-bold text-blue-500">District</span></label>
+                  <select id="district" name="district" class="select select-bordered w-full" disabled>
+                      <option value="" disabled selected>Select District</option>
+                  </select>
+              </div>
+
+              <div class="form-control">
+                  <label class="label"><span class="label-text font-bold text-blue-500">Commune</span></label>
+                  <select id="commune" name="commune" class="select select-bordered w-full" disabled>
+                      <option value="" disabled selected>Select Commune</option>
+                  </select>
+              </div>
+
+              <div class="form-control">
+                  <label class="label"><span class="label-text font-bold text-blue-500">Village</span></label>
+                  <select id="village" name="village" class="select select-bordered w-full" disabled>
+                      <option value="" disabled selected>Select Village</option>
+                  </select>
+              </div>
+          </div>
+        
+
+          <div class="card-actions justify-end mt-6">
+              <button type="submit" value="Submit" class="btn bg-blue-500">Submit</button>
+              <button type="button" class="btn btn-error bg-red-500" id="resetBtn">Reset</button>
+          </div>
+        </form>
+    </div>
+  </div>
+
+<script>
+  const API_BASE = "https://corsproxy.io/?https://cambo-gazetteer.manethpak.dev/api/v1";
+
+  const selects = {
+      province: document.getElementById('province'),
+      district: document.getElementById('district'),
+      commune: document.getElementById('commune'),
+      village: document.getElementById('village')
+  };
+
+  // Helper to populate a select element
+  function populateSelect(element, data, placeholder) {
+      element.innerHTML = `<option value="" disabled selected>${placeholder}</option>`;
+      data.forEach(item => {
+          const name = item.name_en || item.name_km;
+          const option = new Option(`${name} (${item.name_km})`, item.code);
+          element.add(option);
+      });
+      element.disabled = false;
+  }
+
+  // Helper to reset lower-level selects
+  function resetBelow(level) {
+      const levels = ['province', 'district', 'commune', 'village'];
+      const startIndex = levels.indexOf(level) + 1;
+      for (let i = startIndex; i < levels.length; i++) {
+          const el = selects[levels[i]];
+          el.innerHTML = `<option value="" disabled selected>Select ${levels[i].charAt(0).toUpperCase() + levels[i].slice(1)}</option>`;
+          el.disabled = true;
+      }
+  }
+
+  // 1. Initial Load: Fetch Provinces
+  async function fetchProvinces() {
+      try {
+          const response = await fetch(`${API_BASE}/provinces`);
+          const data = await response.json();
+          populateSelect(selects.province, data.data, "Select Province");
+      } catch (error) {
+          console.error("Error fetching provinces:", error);
+      }
+  }
+
+  // 2. Fetch Districts when Province changes
+  selects.province.addEventListener('change', async (e) => {
+      resetBelow('province');
+      try {
+          const response = await fetch(`${API_BASE}/districts?province=${e.target.value}`);
+          const data = await response.json();
+          populateSelect(selects.district, data.data, "Select District");
+      } catch (error) {
+          console.error("Error fetching districts:", error);
+      }
+  });
+
+  // 3. Fetch Communes when District changes
+  selects.district.addEventListener('change', async (e) => {
+      resetBelow('district');
+      try {
+          const response = await fetch(`${API_BASE}/communes?district=${e.target.value}`);
+          const data = await response.json();
+          populateSelect(selects.commune, data.data, "Select Commune");
+      } catch (error) {
+          console.error("Error fetching communes:", error);
+      }
+  });
+
+  // 4. Fetch Villages when Commune changes
+  selects.commune.addEventListener('change', async (e) => {
+      resetBelow('commune');
+      try {
+          const response = await fetch(`${API_BASE}/villages?commune=${e.target.value}`);
+          const data = await response.json();
+          populateSelect(selects.village, data.data, "Select Village");
+      } catch (error) {
+          console.error("Error fetching villages:", error);
+      }
+  });
+  // Reset button functionality
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    // Reset the form
+    document.querySelector('form').reset();
+
+    // Disable lower-level selects and set placeholder
+    resetBelow('province');
+
+    // Optionally, reset Province select to placeholder
+    selects.province.selectedIndex = 0;
+  });
+
+  // Start
+  fetchProvinces();
+</script>
+</body>
+</html>
